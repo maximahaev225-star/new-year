@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>С Новым годом</title>
+<meta name="claude:search" content="Новогодняя анимация: салют, частицы складываются в поздравление, затем появляется подарок. Запускается кнопкой «открыть».">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+button{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:600 20px system-ui,sans-serif;color:#fff;background:#222226;border:0;border-radius:18px;padding:18px 72px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="b">открыть</button>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),b=document.getElementById('b');
+let W,H,start,last,sparks=[],words=[],next=0,burst=false;
+const rnd=(a,z)=>a+Math.random()*(z-a),clamp=v=>Math.max(0,Math.min(1,v));
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);targets()}
+function targets(){
+  const m=document.createElement('canvas');m.width=W;m.height=H;
+  const q=m.getContext('2d',{willReadFrequently:true}),lines=['С НОВЫМ','ГОДОМ!'];
+  q.font='900 100px system-ui,sans-serif';
+  const f=Math.min(100*W*.88/Math.max(...lines.map(l=>q.measureText(l).width)),H*.14);
+  q.font=`900 ${f}px system-ui,sans-serif`;q.textAlign='center';q.textBaseline='middle';q.fillStyle='#fff';
+  lines.forEach((l,i)=>q.fillText(l,W/2,H*.56+(i-.5)*f*1.15));
+  const data=q.getImageData(0,0,W,H).data,step=Math.max(3,Math.round(f/17));
+  words=[];
+  for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step)
+    if(data[(y*W+x)*4+3]>128){
+      const a=rnd(0,6.28),r=Math.sqrt(Math.random())*Math.min(W*.46,H*.2);
+      words.push({x,y,bx:W/2+Math.cos(a)*r,by:H*.22+Math.sin(a)*r,hue:rnd(30,55),delay:rnd(0,1)});
+    }
+}
+function explode(x,y){
+  const hue=rnd(0,360);
+  for(let i=0;i<90;i++){const a=rnd(0,6.28),v=rnd(20,190);sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(1,1.9),hue})}
+}
+function dot(x,y,hue,light,alpha,r){g.globalAlpha=alpha;g.fillStyle=`hsl(${hue} 100% ${light}%)`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+// ровная 3D-коробка: две боковые грани, верх, лента по центру и симметричный бант
+function gift(t){
+  const k=clamp(t/1.6),pop=1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2);
+  const S=Math.min(W,H)*.28*pop*(1+.04*Math.sin(t*2.4));
+  if(S<=0)return;
+  g.save();g.globalAlpha=1;g.translate(W/2,H/2+Math.sin(t*1.8)*8);
+  const P=(a,b,h)=>[(a-b)*.866*S,((a+b)*.5-h)*S];
+  const poly=(pts,col)=>{g.fillStyle=g.strokeStyle=col;g.lineJoin='round';g.lineWidth=S*.03;g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.fill();g.stroke()};
+  const box=(w,h0,h1,red,gold)=>{
+    const right=(v,h)=>P(w,v,h),left=(v,h)=>P(v,w,h);
+    [[left,0],[right,1]].forEach(([f,i])=>{
+      poly([f(-w,h0),f(w,h0),f(w,h1),f(-w,h1)],red[i]);
+      poly([f(-.11,h0),f(.11,h0),f(.11,h1),f(-.11,h1)],gold[i]);
+    });
+  };
+  const top=(w,h,x,y,col)=>poly([P(-x,-y,h),P(x,-y,h),P(x,y,h),P(-x,y,h)],col);
+  g.shadowColor='#ffcc55';g.shadowBlur=50;top(.5,-.55,.5,.5,'#8d1730');g.shadowBlur=0;
+  box(.5,-.55,.18,['#e8324f','#b81f3b'],['#ffd35a','#e5a92f']);
+  box(.57,.18,.4,['#ff4a66','#cf2744'],['#ffdf74','#eeb537']);
+  top(.57,.4,.57,.57,'#ff7086');top(.57,.4,.11,.57,'#ffe68a');top(.57,.4,.57,.11,'#ffe68a');
+  g.translate(0,-.4*S);
+  for(const d of [-1,1]){
+    g.fillStyle='#ffc93c';g.beginPath();g.moveTo(0,0);
+    g.bezierCurveTo(d*.2*S,-.55*S,d*.75*S,-.35*S,d*.5*S,-.08*S);g.bezierCurveTo(d*.4*S,.04*S,d*.15*S,.02*S,0,0);g.fill();
+    g.fillStyle='#c88a1c';g.beginPath();g.ellipse(d*.3*S,-.17*S,.12*S,.055*S,-d*.45,0,7);g.fill();
+  }
+  g.fillStyle='#ffe27a';g.beginPath();g.ellipse(0,-.04*S,.11*S,.09*S,0,0,7);g.fill();
+  g.restore();
+}
+function draw(now){
+  const t=(now-start)/1000,dt=Math.min((now-last)/1000,.05);last=now;
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  g.fillStyle=t<9.8?'rgba(0,0,0,.25)':'#000';g.fillRect(0,0,W,H);
+  if(t>=12.3){gift(t-12.3);return requestAnimationFrame(draw)}
+  if(t<9.8){
+    g.globalCompositeOperation='lighter';
+    if(t<.9)dot(W/2,H-(H*.78)*(1-Math.pow(1-t/.9,2)),45,75,1,3);
+    if(!burst&&t>=.9){burst=true;explode(W/2,H*.22)}
+    if(t>6.8&&t<9&&t>next){explode(rnd(W*.15,W*.85),rnd(H*.12,H*.35));next=t+.5}
+    sparks=sparks.filter(p=>p.life>0);
+    for(const p of sparks){
+      p.life-=dt;p.vx*=1-1.4*dt;p.vy=p.vy*(1-1.4*dt)+55*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+      dot(p.x,p.y,p.hue,65,clamp(p.life),1.8);
+    }
+    if(t>=.9)for(const p of words){
+      // разлёт из залпа, потом падение тех же частиц на место буквы
+      const out=1-Math.pow(1-clamp((t-.9)/1.2),3),u=clamp((t-2.1-p.delay*1.5)/3.2);
+      let x=W/2+(p.bx-W/2)*out,y=H*.22+(p.by-H*.22)*out+14*clamp((t-2.1)/1.5)*(1-u);
+      x+=(p.x-x)*Math.sin(u*Math.PI/2)+Math.sin(u*10+p.delay*20)*8*u*(1-u);
+      y+=(p.y-y)*u*u*(3-2*u);
+      dot(x,y,p.hue,u<1?65:70+8*Math.sin(t*5+p.delay*30),clamp((9.8-t)*2)*.85,1.5);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+addEventListener('resize',size);size();
+b.onclick=()=>{b.remove();start=last=performance.now();requestAnimationFrame(draw)};
+</script>
+</body>
+</html>
